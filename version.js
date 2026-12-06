@@ -1,1 +1,1 @@
-window.HOPE_VERSION='1.3 web';
+window.HOPE_VERSION='1.4 web';

@@ -28,14 +28,15 @@ async function idbClear(){const d=await idb();await new Promise((res,rej)=>{cons
 // ---------- base de données locale (API proche de celle de la page web) ----------
 let store=null;const subs=new Set();let saveT=null;
 const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+async function seedData(){const r=await fetch('seed.json');const s=await r.json();
+  s['roles/demo-commercant']={role:'maker',at:'2026-12-01T00:00:00Z',by:'demo-hope'};
+  s['roles/demo-ot']={role:'fullmaker',at:'2026-12-01T00:00:00Z',by:'demo-hope'};
+  s['data/users/demo-voyageur/profile']={fam:{moteur:1},size:1};return s}
 async function loadStore(){
   let s=null;try{s=await idbGet('kv','db')}catch(e){}
-  if(!s){const r=await fetch('seed.json');s=await r.json();
-    s['roles/demo-commercant']={role:'maker',at:'2026-12-01T00:00:00Z',by:'demo-hope'};
-    s['roles/demo-ot']={role:'fullmaker',at:'2026-12-01T00:00:00Z',by:'demo-hope'};
-    s['data/users/demo-voyageur/profile']={fam:{moteur:1},size:1};
-    try{await idbPut('kv','db',s)}catch(e){}}
+  if(!s){s=await seedData();try{await idbPut('kv','db',s)}catch(e){}}
   store=s}
+const SY=window.HopeSync||null;const push=k=>{if(SY)try{SY.changed(k)}catch(e){}};
 function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{idbPut('kv','db',store).catch(()=>{})},250)}
 function notify(){for(const f of [...subs]){try{f()}catch(e){}}}
 function changed(){persist();setTimeout(notify,0)}
@@ -44,9 +45,9 @@ function docSnap(path){const v=store[path];return {id:path.split('/').pop(),exis
 const leases={};
 function mkDoc(path){return {id:path.split('/').pop(),path,
   get:async()=>docSnap(path),
-  set:async d=>{store[path]=clone(d);changed()},
-  update:async d=>{if(store[path]===undefined)throw {code:'not_found'};store[path]={...store[path],...clone(d)};changed()},
-  delete:async()=>{delete store[path];changed()},
+  set:async d=>{store[path]=clone(d);changed();push(path)},
+  update:async d=>{if(store[path]===undefined)throw {code:'not_found'};store[path]={...store[path],...clone(d)};changed();push(path)},
+  delete:async()=>{delete store[path];changed();push(path)},
   acquire:async o=>{const l=leases[path];const t=Date.now();if(l&&l.until>t&&l.holder!==o.holder)return {acquired:false};leases[path]={holder:o.holder,until:t+(o.ttlMs||8000)};return {acquired:true}},
   onSnapshot:(n,err)=>{let last='\u0000';const f=()=>{const j=String(JSON.stringify(store[path]));if(j===last)return;last=j;n(docSnap(path))};subs.add(f);setTimeout(f,0);return()=>subs.delete(f)},
   collection:p=>mkColl(path+'/'+p)}}
@@ -62,7 +63,11 @@ async function shrink(file){if(!/^image\/(jpeg|png|webp|heic|heif)/.test(file.ty
   try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(k===1&&file.size<1.5e6)return file;
     const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
     return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.82))}catch(e){return file}}
-const assets={upload:async f=>{const b=await shrink(f);const id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);await idbPut('assets',id,b);urls[id]=URL.createObjectURL(b);return {id,url:urls[id],sizeBytes:b.size,contentType:b.type}},
+const b64of=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function small(b,max,q){try{const bmp=await createImageBitmap(b);const k=Math.min(1,max/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(x=>r(x||b),'image/jpeg',q))}catch(e){return b}}
+async function shareAsset(id,b){if(!SY||!/^image\//.test(b.type||''))return;let x=await small(b,1280,0.72);if(x.size>650000)x=await small(b,960,0.6);if(x.size>700000)return;try{SY.asset(id,await b64of(x),x.type)}catch(e){}}
+let rT=null;function rerender(){clearTimeout(rT);rT=setTimeout(()=>{try{render(true)}catch(e){}},400)}
+const assets={upload:async f=>{const b=await shrink(f);const id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);await idbPut('assets',id,b);urls[id]=URL.createObjectURL(b);shareAsset(id,b);return {id,url:urls[id],sizeBytes:b.size,contentType:b.type}},
   list:async()=>({assets:Object.keys(urls).map(id=>({id})),usage:{}}),delete:async id=>{delete urls[id]}};
 
 // ---------- utilisateur et profils de démo ----------
@@ -104,17 +109,28 @@ const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?d
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove()}};
 
 // ---------- point d'entrée claude.use ----------
-const ready=(async()=>{await loadStore();await loadAssets()})();
+function b64blob(b64,type){const s=atob(b64);const a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:type||'image/jpeg'})}
+const SYLAB={local:'',seeding:'☁ Envoi du jeu d’essai…',sync:'☁ Données partagées',offline:'☁ Hors ligne : synchronisation au retour du réseau',error:'⚠ Base partagée indisponible'};
+function syncBadge(st){const el=document.getElementById('syncbadge');if(el){el.textContent=SYLAB[st]||'';el.dataset.st=st}}
+const ready=(async()=>{await loadStore();await loadAssets();
+  if(SY)SY.start({get:k=>store[k],keys:()=>Object.keys(store),me:()=>me,
+    apply:(k,v)=>{if(v===undefined)delete store[k];else store[k]=v},flush:()=>changed(),
+    assets:async list=>{let n=0;for(const[id,b64,type] of list){if(urls[id])continue;try{const b=b64blob(b64,type);await idbPut('assets',id,b);urls[id]=URL.createObjectURL(b);n++}catch(e){}}if(n)rerender()},
+    onStatus:syncBadge})})();
 window.claude={use:async name=>{await ready;return ({db,user,tts,assets,dictation,downloads}[name])||null}};
 
 // ---------- sélecteur de profil et remise à zéro ----------
-window.HOPE_resetDemo=async()=>{await idbClear();localStorage.removeItem('hope365-releve');location.reload()};
+window.HOPE_resetDemo=async()=>{
+  if(SY&&me==='demo-hope'){if(SY.status()!=='sync'){alert('Pas de connexion à la base partagée : réessayez avec du réseau.');return}
+    try{await SY.reset(await seedData());alert('Jeu d’essai remis à zéro pour toute l’équipe.')}catch(e){alert('Remise à zéro impossible : '+(e.message||e));return}}
+  await idbClear();localStorage.removeItem('hope365-releve');location.reload()};
 function mountSwitcher(){const h=document.querySelector('header');if(!h||document.getElementById('demoProfile'))return;
   const s=document.createElement('select');s.id='demoProfile';s.className='demosel';s.setAttribute('aria-label','Profil de démonstration');
-  s.innerHTML=Object.entries(PROFILES).map(([k,p])=>`<option value="${k}" ${k===me?'selected':''}>👤 ${p.label}</option>`).join('')+(isNative?'<option value="__edgar">🆘 Choisir l’app Edgar du bouton SOS</option>':'')+'<option value="__reset">↺ Remettre le jeu d’essai à zéro</option>';
-  s.addEventListener('change',async()=>{const v=s.value;if(v==='__edgar'){s.value=me;window.HOPE_chooseEdgar&&window.HOPE_chooseEdgar();return}if(v==='__reset'){if(confirm('Effacer toutes les modifications et recharger le jeu d’essai ?'))await window.HOPE_resetDemo();else s.value=me;return}
+  s.innerHTML=Object.entries(PROFILES).map(([k,p])=>`<option value="${k}" ${k===me?'selected':''}>👤 ${p.label}</option>`).join('')+(isNative?'<option value="__edgar">🆘 Choisir l’app Edgar du bouton SOS</option>':'')+(!SY||me==='demo-hope'?'<option value="__reset">↺ Remettre le jeu d’essai à zéro'+(SY?' (pour toute l’équipe)':'')+'</option>':'<option value="__reload">↻ Recharger les données partagées</option>');
+  s.addEventListener('change',async()=>{const v=s.value;if(v==='__edgar'){s.value=me;window.HOPE_chooseEdgar&&window.HOPE_chooseEdgar();return}if(v==='__reset'){if(confirm(SY?'Effacer toutes les modifications de TOUTE l’équipe et recharger le jeu d’essai ?':'Effacer toutes les modifications et recharger le jeu d’essai ?'))await window.HOPE_resetDemo();else s.value=me;return}
+    if(v==='__reload'){await idbClear();location.reload();return}
     localStorage.setItem(PKEY,v);localStorage.setItem('hope365-demo-goto',PROFILES[v].view);location.hash='';location.reload()});
-  h.appendChild(s)}
+  h.appendChild(s);if(SY&&!document.getElementById('syncbadge')){const b=document.createElement('span');b.id='syncbadge';b.className='syncb';b.setAttribute('role','status');h.appendChild(b);syncBadge(SY.status())}}
 document.addEventListener('DOMContentLoaded',()=>{mountSwitcher();const dm=document.querySelector('header .demo');if(dm&&window.HOPE_VERSION)dm.textContent='Démo Courchevel · v'+String(window.HOPE_VERSION).split(' ')[0];
   const go=localStorage.getItem('hope365-demo-goto');if(go){localStorage.removeItem('hope365-demo-goto');
     let n=0;const iv=setInterval(()=>{const b=document.querySelector(`#seg [data-act=view][data-id=${go}]`);if(b){b.click();clearInterval(iv)}else if(++n>40)clearInterval(iv)},150)}});

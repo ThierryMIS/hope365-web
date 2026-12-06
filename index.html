@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="capacitor.js"></script>
 <script src="version.js"></script>
+<script src="sync.js"></script>
 <script src="local.js"></script>
 <meta name="theme-color" content="#14418F">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -200,6 +201,8 @@ select.chip{padding:0 10px}
 .lnk{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;font:inherit;cursor:pointer;text-align:left}
 .modectl{display:flex;background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.35);overflow:hidden}.modectl button{border:0;background:#fff;color:#14418F;font:700 .8rem 'Atkinson Hyperlegible',sans-serif;padding:8px 10px;min-height:38px}.modectl button[aria-pressed=true]{background:#14418F;color:#fff}
 .lnkt{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+/* v14 : base partagée */
+.syncb{display:block;width:100%;font-size:.75rem;opacity:.9;margin-top:2px}.syncb[data-st=error],.syncb[data-st=offline]{color:#FFD7A8}
 /* v13 : dictée fiches */
 .dictbar{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .note.listen{border-color:var(--sos);animation:locp 1.6s ease-in-out infinite}
