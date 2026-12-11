@@ -1080,7 +1080,7 @@ function appInfos(){const st=S.station||{};const I={...INFOS_DEF,...(st.infos||{
   return `<button class="btn sm" data-act="tab" data-id="home">← Mon séjour</button><h1>Infos pratiques et urgences</h1>
   <section class="stack" style="gap:8px"><h2 style="margin:0">🚨 Urgences</h2>
    <div class="urggrid">${I.urg.map(([n,l,d,k])=>`<a class="urgb" href="${k==='sms'?'sms:'+n:infTel(n)}" aria-label="${k==='sms'?'Envoyer un SMS au':'Appeler le'} ${n}, ${esc(l)}"><span class="urgn">${n}</span><b>${esc(l)}</b><span class="small">${esc(d)}</span></a>`).join('')}</div>
-   <button class="btn" data-act="tab" data-id="sos">🆘 Alerte HOPE365 / Edgar (équipe et point fauteuils)</button>
+   <button class="btn" data-act="tab" data-id="sos">🆘 Alerte SOS HOPE365 (équipe et point fauteuils)</button>
   </section>
   <section class="card stack" style="gap:8px"><h2 style="margin:0">📍 Donner ma position aux secours</h2>
    <p class="small" style="margin:0">Au 112, dites calmement : où vous êtes (station, village, lieu, altitude), ce qui s’est passé, combien de personnes, votre numéro de téléphone. Ne raccrochez pas le premier.</p>
@@ -1251,7 +1251,7 @@ function renderApp(){
   const tb=[['home','Mon séjour','home'],['map','Carte','map'],['balades','Balades FTT','trail'],['favs','Favoris','fav'],['profile','Profil','user']];
   const cur={infos:'home',near:'home',route:'map',venir:'home',acc:'home',guide:'home',place:'map',report:'map',trail:'balades',unit:'balades',newreq:'balades',req:'balades',runner:'balades',notifs:'balades',pro:'profile'}[t]||t;
   return `<div class="app"><main>${banner()}${body}</main>
-  ${t!=='sos'?`<button class="fab ${S.myAlert&&S.myAlert.status!=='closed'?'pulse':''}" data-act="tab" data-id="sos" aria-label="SOS Edgar, demander de l’aide">SOS<span>Edgar</span></button>`:''}
+  ${t!=='sos'?`<button class="fab ${S.myAlert&&S.myAlert.status!=='closed'?'pulse':''}" data-act="tab" data-id="sos" aria-label="SOS, demander de l’aide">SOS</button>`:''}
   <nav class="tabbar" aria-label="Navigation principale">${tb.map(([k,l,i])=>`<button data-act="tab" data-id="${k}" ${cur===k?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</nav></div>`;
 }
 function guideCount(g){return pubPlaces().filter(p=>GUIDES[g].cats.includes(p.cat)&&isAccessible(p)).length}
@@ -1413,7 +1413,7 @@ function admTeam(){
 function renderAdmin(){
   const open=Object.values(S.alerts).filter(a=>a.status==='open').length;const subsN=Object.values(S.subs).filter(s=>s.status==='pending').length;
   const repN=Object.values(S.reports).reduce((n,d)=>n+(d.items||[]).filter(r=>!r.done).length,0);const srch=reqArr().filter(q=>q.status==='searching'&&q.date>=today()).length;
-  const tabs=[['dash','Tableau de bord',0],['alerts','Alertes Edgar',open],['sorties','Réservations FTT',srch],['runners','Helping Runners',0],['team','Équipe et rôles',0],['station','Station et données',0],['reports','Signalements',repN],['subs','Propositions',subsN],['access','Accès',0]];
+  const tabs=[['dash','Tableau de bord',0],['alerts','Alertes SOS',open],['sorties','Réservations FTT',srch],['runners','Helping Runners',0],['team','Équipe et rôles',0],['station','Station et données',0],['reports','Signalements',repN],['subs','Propositions',subsN],['access','Accès',0]];
   const t=S.atab;const V={dash:admDash,alerts:admAlerts,sorties:admSorties,runners:admRunners,team:admTeam,station:admStation,reports:admReports,subs:admSubs,access:admAccess,req:appReq};
   if(S.form&&S.form.k==='place')return `<div class="adm"><nav aria-label="Gestion">${tabs.map(([k,l,n])=>`<button data-act="atab" data-id="${k}">${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav><main>${placeForm()}</main></div>`;
   return `<div class="adm"><nav aria-label="Gestion">${tabs.map(([k,l,n])=>`<button data-act="atab" data-id="${k}" ${t===k||(t==='req'&&k==='sorties')?'aria-current="page"':''}>${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav><main>${banner()}${(V[t]||admDash)()}</main></div>`;
@@ -1543,7 +1543,7 @@ function appProfile(){
   <div class="card" style="padding:4px 16px">${[['contrast','Contraste élevé','Texte jaune ou blanc sur fond noir'],['audio','Lecture audio','Boutons « Écouter » mis en avant'],['subs','Sous-titres et LSF','Vidéos sous-titrées ou en langue des signes'],['simple','Mode simplifié','Phrases courtes, l’essentiel seulement'],['motion','Réduire les animations','Pas de mouvement ni de clignotement']].map(([k,l,s])=>`<button class="tgl" role="switch" aria-checked="${!!p[k]}" data-act="opt" data-id="${k}"><span style="flex:1"><b style="display:block">${l}</b><span class="small mut">${s}</span></span><span class="sw" aria-hidden="true"></span></button>`).join('')}</div>
   <div class="${au==='none'?'note':'tag ok'}" style="${au==='none'?'':'align-self:flex-start'}">${au==='none'?AUDIO_KO:'Lecture audio disponible sur cet appareil.'}</div>
   <button class="btn" style="align-self:flex-start" data-act="speak-test">Tester la lecture audio</button></section>
-  <section class="stack"><h2>Contacts d’urgence Edgar</h2><label class="f">Personnes à prévenir (nom et téléphone)<textarea data-p="contacts" placeholder="Exemple : Marie, 06 …">${esc(p.contacts||'')}</textarea></label>
+  <section class="stack"><h2>Contacts d’urgence</h2><label class="f">Personnes à prévenir (nom et téléphone)<textarea data-p="contacts" placeholder="Exemple : Marie, 06 …">${esc(p.contacts||'')}</textarea></label>
    <label class="f">Mon téléphone (transmis aux Helping Runners de mes sorties)<input type="text" data-p="phone" value="${esc(p.phone||'')}"></label></section>
   <button class="tile" data-act="tab" data-id="runner"><div class="ic" aria-hidden="true">${ic('ftt')}</div><div><b>${r?'Mon profil Helping Runner':'Devenir Helping Runner'}</b><div class="small mut">${r?flakes(S.me.id)+' flocon(s) HOPE · '+missions(S.me.id)+' mission(s)':'Poussez ou tirez un FTT lors des balades.'}</div></div></button>
   <button class="tile" data-act="tab" data-id="pro"><div class="ic" aria-hidden="true">Pro</div><div><b>Vous êtes un établissement ?</b><div class="small mut">Proposez ou mettez à jour la fiche accessibilité de votre lieu.</div></div></button>`;
@@ -1580,13 +1580,13 @@ function admDash(){
   const ps=placesArr(),acc=ps.filter(isAccessible).length;const fut=reqArr().filter(q=>q.status!=='cancelled'&&q.date>=today());
   const open=Object.values(S.alerts).filter(a=>a.status==='open').length;
   return `<h1>Tableau de bord · ${esc((S.station||{}).name||'Courchevel')}</h1>
-  ${open?`<button class="err" data-act="atab" data-id="alerts" style="border:0;text-align:left">${open} alerte${open>1?'s':''} Edgar en attente de prise en charge →</button>`:''}
+  ${open?`<button class="err" data-act="atab" data-id="alerts" style="border:0;text-align:left">${open} alerte${open>1?'s':''} SOS en attente de prise en charge →</button>`:''}
   <div class="kpis">${[['Lieux référencés',ps.length,'mk:list'],['Avec infos accessibilité',acc,'mk:list:acc'],['Vérifiés sur place',ps.filter(p=>p.verified).length,'mk:list:verif'],['Chemins',trailsArr().length,'mk:trails'],['Sorties à venir',fut.length,'adm:sorties'],['Équipages incomplets',fut.filter(q=>q.status==='searching').length,'adm:sorties'],['Helping Runners actifs',runArr().filter(r=>r.active!==false).length,'adm:runners'],['Flocons distribués',reqArr().filter(q=>q.status==='done'&&q.rating&&q.rating.ok).reduce((s,q)=>s+(q.team||[]).length,0),'adm:runners']].map(([l,v,g])=>`<button class="card kpi kpib" data-act="go" data-go="${g}"><span class="small mut">${l}</span><b>${esc(v)}</b><span class="tiny mut">Voir ›</span></button>`).join('')}</div>
   <section class="card stack"><h2>Lieux par niveau</h2><div class="scroll"><table><thead><tr><th>Niveau</th><th class="r">Lieux</th><th class="r">Avec infos accessibilité</th></tr></thead><tbody>${LEVELS.map(l=>{const a=ps.filter(p=>p.village===l);return a.length?`<tr><td><button class="lnk" data-act="go" data-go="mk:list:lvl:${esc(l)}">${esc(l)}</button></td><td class="r">${a.length}</td><td class="r">${a.filter(isAccessible).length}</td></tr>`:''}).join('')}</tbody></table></div></section>`;
 }
 function admAlerts(){
   const as=Object.entries(S.alerts).map(([id,a])=>({id,...a})).sort((a,b)=>({open:0,ack:1,closed:2}[a.status]-{open:0,ack:1,closed:2}[b.status])||(a.at<b.at?1:-1));
-  return `<h1>Alertes Edgar</h1><p class="mut" style="margin:0">Mise à jour en direct.</p>
+  return `<h1>Alertes SOS</h1><p class="mut" style="margin:0">Mise à jour en direct.</p>
   <div class="list">${as.map(a=>`<div class="card stack" style="gap:6px;${a.status==='open'?'border:2px solid var(--sos)':''}">
   <div class="row" style="justify-content:space-between"><b>${esc(ALERT_T[a.type]||'Alerte')} · ${nm(a.id)}</b><span class="tag ${a.status==='open'?'sos':a.status==='ack'?'warn':'ok'}">${a.status==='open'?'À prendre en charge':a.status==='ack'?'En cours':'Clôturée'}</span></div>
   <div>${esc(a.placeName||'Position non précisée')}</div>${a.pos?`<a class="btn sm" style="align-self:flex-start" href="https://www.google.com/maps/dir/?api=1&destination=${+a.pos[0]},${+a.pos[1]}" target="_blank" rel="noopener">Itinéraire vers la position</a>`:''}${a.note?`<div class="small">« ${esc(a.note)} »</div>`:''}${a.profileText?`<div class="small mut">Profil : ${esc(a.profileText)}</div>`:''}${a.contacts?`<div class="small mut">Contacts : ${esc(a.contacts)}</div>`:''}
@@ -1706,7 +1706,7 @@ function admAccess(){
   return `<h1>Accès et rôles</h1><div class="note">Les droits suivent le niveau de partage de cette page sur claude.ai. Le propriétaire les règle avec le bouton Partager.</div>
   <div class="scroll"><table class="stk"><thead><tr><th>Rôle HOPE365</th><th>Niveau de partage</th><th>Peut faire</th></tr></thead><tbody>
   <tr><td><b>Admin HOPE365 / Office de Tourisme</b></td><td>Éditeur</td><td>Toute la gestion : fiches, chemins, station, import/export, sorties FTT, Helping Runners, alertes, signalements, propositions, photos</td></tr>
-  <tr><td><b>Utilisateur, Helping Runner, établissement</b></td><td>Contributeur</td><td>Utiliser l’app, favoris et photos, demander une sortie, s’inscrire et répondre comme Helping Runner, lancer une alerte Edgar, signaler, proposer une fiche</td></tr>
+  <tr><td><b>Utilisateur, Helping Runner, établissement</b></td><td>Contributeur</td><td>Utiliser l’app, favoris et photos, demander une sortie, s’inscrire et répondre comme Helping Runner, lancer une alerte SOS, signaler, proposer une fiche</td></tr>
   <tr><td><b>Visiteur</b></td><td>Lecteur, ou personne hors de l’organisation</td><td>Consulter la station, la carte, les fiches et les chemins</td></tr></tbody></table></div>
   <p class="small mut">Sources des lieux : © contributeurs OpenStreetMap (licence ODbL) et Acceslibre (beta.gouv.fr).</p>`;
 }

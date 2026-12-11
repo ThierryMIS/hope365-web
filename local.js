@@ -149,5 +149,5 @@ window.HOPE_chooseEdgar=async()=>{const Cap=window.Capacitor;try{const E=((windo
     let saved=localStorage.getItem('hope365-edgar-pkg')||'';
     if(!saved){try{const l=await E.list({query:'edgar'});const apps=(l&&l.apps)||[];if(apps.length>1){const pick=await chooseEdgar(apps);if(!pick)return;saved=pick;localStorage.setItem('hope365-edgar-pkg',pick)}}catch(e){}}
     let r=null;try{r=await E.open({query:'edgar',package:saved})}catch(e){}
-    if(r&&r.opened){try{toast('Ouverture d’Edgar…')}catch(x){}return}
-    try{toast('Edgar n’est pas installé sur ce téléphone : alerte HOPE365.')}catch(x){}pass=true;el.click();pass=false},true)})();
+    if(r&&r.opened){try{toast('Ouverture de l’alerte SOS…')}catch(x){}return}
+    pass=true;el.click();pass=false},true)})();
