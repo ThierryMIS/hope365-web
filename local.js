@@ -126,9 +126,10 @@ window.HOPE_resetDemo=async()=>{
   await idbClear();localStorage.removeItem('hope365-releve');location.reload()};
 function mountSwitcher(){const h=document.querySelector('header');if(!h||document.getElementById('demoProfile'))return;
   const s=document.createElement('select');s.id='demoProfile';s.className='demosel';s.setAttribute('aria-label','Profil de démonstration');
-  s.innerHTML=Object.entries(PROFILES).map(([k,p])=>`<option value="${k}" ${k===me?'selected':''}>👤 ${p.label}</option>`).join('')+(isNative?'<option value="__edgar">🆘 Choisir l’app Edgar du bouton SOS</option>':'')+(!SY||me==='demo-hope'?'<option value="__reset">↺ Remettre le jeu d’essai à zéro'+(SY?' (pour toute l’équipe)':'')+'</option>':'<option value="__reload">↻ Recharger les données partagées</option>');
+  s.innerHTML=Object.entries(PROFILES).map(([k,p])=>`<option value="${k}" ${k===me?'selected':''}>👤 ${p.label}</option>`).join('')+(isNative?'<option value="__edgar">🆘 Choisir l’app Edgar du bouton SOS</option>':'')+(!SY||me==='demo-hope'?'<option value="__reset">↺ Remettre le jeu d’essai à zéro'+(SY?' (pour toute l’équipe)':'')+'</option>':'<option value="__reload">↻ Recharger les données partagées</option>')+'<option value="__avis">💬 Donner mon avis</option>';
   s.addEventListener('change',async()=>{const v=s.value;if(v==='__edgar'){s.value=me;window.HOPE_chooseEdgar&&window.HOPE_chooseEdgar();return}if(v==='__reset'){if(confirm(SY?'Effacer toutes les modifications de TOUTE l’équipe et recharger le jeu d’essai ?':'Effacer toutes les modifications et recharger le jeu d’essai ?'))await window.HOPE_resetDemo();else s.value=me;return}
     if(v==='__reload'){await idbClear();location.reload();return}
+    if(v==='__avis'){s.value=me;try{go('avis')}catch(e){}return}
     localStorage.setItem(PKEY,v);localStorage.setItem('hope365-demo-goto',PROFILES[v].view);location.hash='';location.reload()});
   h.appendChild(s);if(SY&&!document.getElementById('syncbadge')){const b=document.createElement('span');b.id='syncbadge';b.className='syncb';b.setAttribute('role','status');h.appendChild(b);syncBadge(SY.status())}}
 document.addEventListener('DOMContentLoaded',()=>{mountSwitcher();const dm=document.querySelector('header .demo');if(dm&&window.HOPE_VERSION)dm.textContent='Démo Courchevel · v'+String(window.HOPE_VERSION).split(' ')[0];

@@ -203,6 +203,11 @@ select.chip{padding:0 10px}
 .lnkt{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 /* v14 : base partagée */
 .syncb{display:block;width:100%;font-size:.75rem;opacity:.9;margin-top:2px}.syncb[data-st=error],.syncb[data-st=offline]{color:#FFD7A8}
+/* v15 : testeurs et avis */
+.tmodal{position:fixed;inset:0;z-index:100000;background:rgba(10,25,50,.55);display:flex;align-items:center;padding:16px;overflow:auto}
+.tmodal input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;box-sizing:border-box}
+.starb{font-size:2rem;line-height:1;background:none;border:0;color:#C8D1DE;cursor:pointer;min-width:44px;min-height:44px;padding:0}.starb.on{color:#F2A900}
+.fbtile{border-color:var(--line)}
 /* v13 : dictée fiches */
 .dictbar{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .note.listen{border-color:var(--sos);animation:locp 1.6s ease-in-out infinite}
@@ -1100,6 +1105,90 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-act
   if(a==='inf-copy'){try{await navigator.clipboard.writeText(txt);toast('Position copiée.')}catch(x){toast(txt)}}
   if(a==='inf-sms'){location.href='sms:?body='+encodeURIComponent(txt)}});
 
+// ================= Suivi des testeurs et avis (version de démonstration) =================
+const TS = () => (window.HopeSync && window.HopeSync.tester) || null;
+const SCREEN_LBL = {home:'Mon séjour',map:'Carte',near:'Autour de moi',infos:'Infos pratiques',venir:'Venir',acc:'Hébergement',balades:'Balades FTT',trail:'Fiche sentier',place:'Fiche lieu',fav:'Favoris',favs:'Favoris',profile:'Profil',sos:'SOS',newreq:'Réserver un fauteuil',runner:'Helping Runner',route:'Itinéraire',avis:'Donner mon avis',
+  'maker:list':'Partenaire · lieux','maker:trails':'Partenaire · sentiers','maker:ftt':'Partenaire · fauteuils','maker:requests':'Partenaire · demandes',
+  'gestion:dash':'Gestion · tableau de bord','gestion:alerts':'Gestion · alertes','gestion:sorties':'Gestion · réservations','gestion:runners':'Gestion · Helping Runners','gestion:testers':'Gestion · testeurs'};
+const scrLbl = k => SCREEN_LBL[k] || k;
+const tInfo = () => { try { return JSON.parse(localStorage.getItem('hope365-tester') || 'null') } catch (e) { return null } };
+const tSave = v => { try { localStorage.setItem('hope365-tester', JSON.stringify(v)) } catch (e) {} };
+// suivi des écrans
+{ const _r = render; render = function (force) { _r(force); try { const t = TS(); if (!t) return; const k = S.view === 'maker' ? 'maker:' + (S.mtab || 'list') : S.view === 'gestion' ? 'gestion:' + (S.atab || 'dash') : S.tab; t.screen(k) } catch (e) {} } }
+// erreurs
+addEventListener('error', e => { const t = TS(); if (t) t.error((e.message || 'erreur') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')) });
+addEventListener('unhandledrejection', e => { const t = TS(); if (t) t.error('promesse : ' + (e.reason && (e.reason.message || e.reason) || '')) });
+// au démarrage : temps de chargement, identité du testeur
+function testerAsk(edit) {
+  const cur = tInfo() || {}; const d = document.createElement('div'); d.className = 'tmodal'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tm-t');
+  d.innerHTML = `<div class="card stack" style="max-width:420px;margin:auto"><h2 id="tm-t" style="margin:0">Bienvenue dans la version de test HOPE365</h2>
+   <p class="small" style="margin:0">Pour suivre les tests, indiquez votre prénom et votre organisation. C'est facultatif : ces informations servent uniquement au suivi de cette version de démonstration.</p>
+   <label class="small" for="tm-n"><b>Prénom</b></label><input id="tm-n" type="text" autocomplete="given-name" value="${esc(cur.name || '')}">
+   <label class="small" for="tm-o"><b>Organisation</b> (MDS, office de tourisme, commerce…)</label><input id="tm-o" type="text" autocomplete="organization" value="${esc(cur.org || '')}">
+   <div class="row" style="gap:8px;justify-content:flex-end"><button class="btn" id="tm-skip">${edit ? 'Annuler' : 'Passer'}</button><button class="btn pri" id="tm-ok">Valider</button></div></div>`;
+  document.body.appendChild(d); setTimeout(() => d.querySelector('#tm-n').focus(), 50);
+  const close = (save) => { if (save) { const v = { name: d.querySelector('#tm-n').value.trim(), org: d.querySelector('#tm-o').value.trim(), asked: true }; tSave(v); const t = TS(); if (t) t.identify(v); toast('Merci' + (v.name ? ' ' + v.name : '') + ', bons tests !') } else if (!edit) { const v = { ...(cur || {}), asked: true }; tSave(v); const t = TS(); if (t) t.identify(v) } d.remove(); if (edit) render(true) };
+  d.querySelector('#tm-ok').onclick = () => close(true); d.querySelector('#tm-skip').onclick = () => close(false);
+}
+window.addEventListener('load', () => setTimeout(() => {
+  const t = TS(); if (!t) return; try { t.start(performance.now()) } catch (e) {}
+  const cur = tInfo(); if (cur && cur.asked) t.identify(cur); else testerAsk(false);
+}, 1200));
+// ---- Donner mon avis
+function fbStars(k, v, label) {
+  return `<div class="stack" style="gap:4px"><b>${label}</b><div class="row" role="radiogroup" aria-label="${label}" style="gap:4px">${[1, 2, 3, 4, 5].map(n => `<button class="starb ${n <= v ? 'on' : ''}" role="radio" aria-checked="${n === v}" aria-label="${n} sur 5" data-act="fb-star" data-k="${k}" data-v="${n}">★</button>`).join('')}</div></div>`
+}
+function appAvis() {
+  const f = S.fb || (S.fb = { g: 0, s: 0, e: 0, text: '' }); const me = tInfo() || {};
+  return `<button class="btn sm" data-act="tab" data-id="home">← Mon séjour</button><h1>Donner mon avis</h1>
+  <p class="small mut" style="margin:0">Vous testez en tant que <b>${esc(me.name || 'testeur anonyme')}</b>${me.org ? ' (' + esc(me.org) + ')' : ''} · <button class="lnk" data-act="fb-who">modifier</button></p>
+  <section class="card stack">${fbStars('g', f.g, 'Note globale de l’application')}${fbStars('s', f.s, 'Rapidité et fluidité')}${fbStars('e', f.e, 'Facilité d’utilisation')}
+   <label for="fb-t"><b>Vos remarques</b> <span class="small mut">(ce qui vous plaît, ce qui bloque, ce qui manque)</span></label>
+   <textarea id="fb-t" data-act="fb-text" rows="6">${esc(f.text)}</textarea>
+   <p class="tiny mut" style="margin:0">Astuce : le micro du clavier permet de dicter vos remarques.</p>
+   <button class="btn pri" data-act="fb-send">Envoyer mon avis</button></section>`
+}
+// ---- Gestion : testeurs et avis
+const ago = ms => { if (!ms) return '—'; const s = (Date.now() - ms) / 1000; return s < 180 ? 'en ligne' : s < 3600 ? 'il y a ' + Math.round(s / 60) + ' min' : s < 86400 ? 'il y a ' + Math.round(s / 3600) + ' h' : 'il y a ' + Math.round(s / 86400) + ' j' };
+const fdt = ms => ms ? new Date(ms).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+async function testersLoad() { const t = TS(); if (!t) return; S.tload = true; try { const [a, b] = await Promise.all([t.list(), t.feedbacks()]); S.tdata = { testers: a, fb: b, at: Date.now() } } catch (e) { S.tdata = { err: String(e.message || e) } } S.tload = false; render(true) }
+function admTesters() {
+  if (!TS()) return `<h1>Testeurs et avis</h1><p class="mut">Le suivi n'est disponible que dans l'application installée (Android ou iPhone).</p>`;
+  if (!S.tdata) { if (!S.tload) setTimeout(testersLoad, 0); return `<h1>Testeurs et avis</h1><p class="mut">Chargement…</p>` }
+  if (S.tdata.err) return `<h1>Testeurs et avis</h1><div class="err">Lecture impossible : ${esc(S.tdata.err)}</div><button class="btn" data-act="t-refresh">Réessayer</button>`;
+  const T = S.tdata.testers.slice().sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)), F = S.tdata.fb, now = Date.now(), me = TS().me();
+  const online = T.filter(t => t.lastAt && now - t.lastAt < 180000).length, day = T.filter(t => t.lastAt && now - t.lastAt < 86400000).length;
+  const avg = k => { const v = F.map(f => +f[k]).filter(Boolean); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1).replace('.', ',') + ' / 5' : '—' };
+  const top = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => esc(scrLbl(k)) + ' (' + n + ')').join(', ') || '—';
+  const contrib = o => { const e = Object.entries(o || {}); const n = e.reduce((s, x) => s + x[1], 0); return n ? n + ' <span class="tiny mut">(' + e.map(([k, v]) => esc(k) + ' ' + v).join(', ') + ')</span>' : '0' };
+  return `<h1>Testeurs et avis</h1><p class="small mut" style="margin:0">Version de démonstration · mis à jour ${fdt(S.tdata.at)} · <button class="lnk" data-act="t-refresh">Actualiser</button></p>
+  <div class="kpis">${[['Testeurs suivis', T.length], ['Actifs sur 24 h', day], ['En ligne maintenant', online], ['Avis reçus', F.length], ['Note globale moyenne', avg('g')], ['Rapidité moyenne', avg('s')]].map(([l, v]) => `<div class="card kpi"><span class="small mut">${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
+  <section class="card stack"><h2 style="margin:0">Testeurs</h2>
+  ${T.length ? `<div class="scroll"><table><thead><tr><th>Testeur</th><th>Appareil</th><th>Dernière activité</th><th>Première visite</th><th class="r">Sessions</th><th>Écrans les plus vus</th><th>Contributions</th><th class="r">Démarrage</th><th class="r">Erreurs</th></tr></thead><tbody>
+  ${T.map(t => `<tr><td><b>${esc(t.name || 'Anonyme')}</b>${t.org ? '<br><span class="small mut">' + esc(t.org) + '</span>' : ''}${t.id === me ? ' <span class="tiny mut">(vous)</span>' : ''}</td>
+   <td>${esc(t.os || '')} ${esc(t.osv || '')}<br><span class="small mut">${esc(t.kind || '')} · v${esc(String(t.version || '').split(' ')[0])}</span></td>
+   <td>${ago(t.lastAt) === 'en ligne' ? '<span class="dchip yes">● en ligne</span>' : ago(t.lastAt)}<br><span class="small mut">${esc(scrLbl(t.lastScreen || ''))}</span></td>
+   <td>${fdt(t.firstAt)}</td><td class="r">${t.sessions || 0}</td><td class="small">${top(t.screens)}</td><td>${contrib(t.contrib)}</td>
+   <td class="r">${t.startMs ? (t.startMs / 1000).toFixed(1).replace('.', ',') + ' s' : '—'}</td><td class="r">${t.errors ? `<span title="${esc(t.lastError || '')}">${t.errors}</span>` : 0}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="mut">Aucun testeur suivi pour l’instant : le suivi démarre à l’ouverture de cette nouvelle version.</p>'}</section>
+  <section class="card stack"><h2 style="margin:0">Avis des testeurs</h2>
+  ${F.length ? F.map(f => `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(f.name || 'Anonyme')}${f.org ? ' · ' + esc(f.org) : ''}</b><span class="small mut">${fdt(f.at)} · ${esc(f.os || '')} · v${esc(String(f.version || '').split(' ')[0])}</span></div>
+     <div class="small">Note globale ${'★'.repeat(f.g || 0)}${'☆'.repeat(5 - (f.g || 0))} · Rapidité ${'★'.repeat(f.s || 0)}${'☆'.repeat(5 - (f.s || 0))} · Facilité ${'★'.repeat(f.e || 0)}${'☆'.repeat(5 - (f.e || 0))}</div>
+     ${f.text ? `<p style="margin:0;white-space:pre-wrap">${esc(f.text)}</p>` : ''}</div>`).join('') : '<p class="mut">Aucun avis pour l’instant.</p>'}</section>`
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
+  if (a === 'fb-star') { S.fb = S.fb || { g: 0, s: 0, e: 0, text: '' }; S.fb[el.dataset.k] = +el.dataset.v; const ta = document.getElementById('fb-t'); if (ta) S.fb.text = ta.value; render(true); return }
+  if (a === 'fb-who') { testerAsk(true); return }
+  if (a === 't-refresh') { S.tdata = null; render(true); return }
+  if (a === 'fb-send') { const f = S.fb || {}; const ta = document.getElementById('fb-t'); if (ta) f.text = ta.value.trim();
+    if (!f.g && !f.s && !f.e && !f.text) { toast('Donnez au moins une note ou une remarque.'); return }
+    const t = TS(); if (!t) { toast('Envoi disponible dans l’application installée.'); return }
+    try { await t.feedback({ g: f.g || 0, s: f.s || 0, e: f.e || 0, text: f.text || '', screen: 'avis' }); S.fb = null; toast('Merci pour votre avis !'); S.tab = 'home'; render(true) } catch (x) { toast('Envoi impossible pour l’instant (réseau ?). Réessayez plus tard.') }
+    return }
+});
+document.addEventListener('input', e => { if (e.target.id === 'fb-t') { S.fb = S.fb || { g: 0, s: 0, e: 0, text: '' }; S.fb.text = e.target.value } });
+
 // ================= Helping Runners & sorties FTT =================
 const reqArr=()=>Object.entries(S.reqs).map(([id,r])=>({id,...r}));
 const runArr=()=>Object.entries(S.runners).map(([id,r])=>({id,...r}));
@@ -1246,10 +1335,10 @@ function render(force){
 }
 // ================= APP voyageur v4 =================
 function renderApp(){
-  const t=S.tab;const V={home:appHome,guide:appGuide,map:appMap,place:appPlace,balades:appBalades,trail:appTrail,unit:appUnit,newreq:appNewReq,req:appReq,runner:appRunner,notifs:appNotifs,profile:appProfile,sos:appSOS,pro:appPro,report:appReport,favs:appFavs,venir:appVenir,acc:appAcc,route:appRoute,near:appNear,infos:appInfos};
+  const t=S.tab;const V={home:appHome,guide:appGuide,map:appMap,place:appPlace,balades:appBalades,trail:appTrail,unit:appUnit,newreq:appNewReq,req:appReq,runner:appRunner,notifs:appNotifs,profile:appProfile,sos:appSOS,pro:appPro,report:appReport,favs:appFavs,venir:appVenir,acc:appAcc,route:appRoute,near:appNear,infos:appInfos,avis:appAvis};
   const body=(V[t]||appHome)();
   const tb=[['home','Mon séjour','home'],['map','Carte','map'],['balades','Balades FTT','trail'],['favs','Favoris','fav'],['profile','Profil','user']];
-  const cur={infos:'home',near:'home',route:'map',venir:'home',acc:'home',guide:'home',place:'map',report:'map',trail:'balades',unit:'balades',newreq:'balades',req:'balades',runner:'balades',notifs:'balades',pro:'profile'}[t]||t;
+  const cur={avis:'home',infos:'home',near:'home',route:'map',venir:'home',acc:'home',guide:'home',place:'map',report:'map',trail:'balades',unit:'balades',newreq:'balades',req:'balades',runner:'balades',notifs:'balades',pro:'profile'}[t]||t;
   return `<div class="app"><main>${banner()}${body}</main>
   ${t!=='sos'?`<button class="fab ${S.myAlert&&S.myAlert.status!=='closed'?'pulse':''}" data-act="tab" data-id="sos" aria-label="SOS, demander de l’aide">SOS</button>`:''}
   <nav class="tabbar" aria-label="Navigation principale">${tb.map(([k,l,i])=>`<button data-act="tab" data-id="${k}" ${cur===k?'aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</nav></div>`;
@@ -1264,6 +1353,7 @@ function appHome(){
   ${mu?`<button class="err" style="border:0;text-align:left" data-act="unit" data-id="${esc(mu.id)}">Vous avez le fauteuil ${esc(mu.code||'')} depuis ${fmtT(mu.outAt)} · pensez à le rendre →</button>`:''}
   <button class="tile neartile" data-act="tab" data-id="near"><div class="ic" aria-hidden="true">📍</div><div style="flex:1;text-align:left"><b>Autour de moi</b><div class="small mut">Lieux et services accessibles les plus proches, toilettes, parkings PMR, fauteuils…</div></div><span aria-hidden="true">›</span></button>
   <button class="tile neartile infotile" data-act="tab" data-id="infos"><div class="ic" aria-hidden="true">🚨</div><div style="flex:1;text-align:left"><b>Infos pratiques et urgences</b><div class="small mut">112, secours, santé, police, office de tourisme</div></div><span aria-hidden="true">›</span></button>
+  <button class="tile neartile fbtile" data-act="tab" data-id="avis"><div class="ic" aria-hidden="true">💬</div><div style="flex:1;text-align:left"><b>Donner mon avis</b><div class="small mut">Version de test : vos notes et remarques sur l’application</div></div><span aria-hidden="true">›</span></button>
   <ol class="steps">
    <li><button class="tile" data-act="tab" data-id="venir"><div class="ic" aria-hidden="true">1</div><div style="flex:1;text-align:left"><b>Venir jusqu’à la station</b><div class="small mut">${acc.length?acc.map(a=>accIcon(a)).join(' ')+' · '+acc.length+' moyen'+(acc.length>1?'s':'')+' de transport':'Train, car, voiture, navettes'}</div></div></button></li>
    ${Object.entries(GUIDES).map(([k,g],i)=>`<li><button class="tile" data-act="guide" data-id="${k}"><div class="ic" aria-hidden="true">${i+2}</div><div style="flex:1;text-align:left"><b>${esc(g.t)}</b><div class="small mut">${esc(g.sub)}</div></div><span class="tag ok">${guideCount(k)} accessible${guideCount(k)>1?'s':''}</span></button></li>`).join('')}
@@ -1413,8 +1503,8 @@ function admTeam(){
 function renderAdmin(){
   const open=Object.values(S.alerts).filter(a=>a.status==='open').length;const subsN=Object.values(S.subs).filter(s=>s.status==='pending').length;
   const repN=Object.values(S.reports).reduce((n,d)=>n+(d.items||[]).filter(r=>!r.done).length,0);const srch=reqArr().filter(q=>q.status==='searching'&&q.date>=today()).length;
-  const tabs=[['dash','Tableau de bord',0],['alerts','Alertes SOS',open],['sorties','Réservations FTT',srch],['runners','Helping Runners',0],['team','Équipe et rôles',0],['station','Station et données',0],['reports','Signalements',repN],['subs','Propositions',subsN],['access','Accès',0]];
-  const t=S.atab;const V={dash:admDash,alerts:admAlerts,sorties:admSorties,runners:admRunners,team:admTeam,station:admStation,reports:admReports,subs:admSubs,access:admAccess,req:appReq};
+  const tabs=[['dash','Tableau de bord',0],['testers','Testeurs et avis',0],['alerts','Alertes SOS',open],['sorties','Réservations FTT',srch],['runners','Helping Runners',0],['team','Équipe et rôles',0],['station','Station et données',0],['reports','Signalements',repN],['subs','Propositions',subsN],['access','Accès',0]];
+  const t=S.atab;const V={testers:admTesters,dash:admDash,alerts:admAlerts,sorties:admSorties,runners:admRunners,team:admTeam,station:admStation,reports:admReports,subs:admSubs,access:admAccess,req:appReq};
   if(S.form&&S.form.k==='place')return `<div class="adm"><nav aria-label="Gestion">${tabs.map(([k,l,n])=>`<button data-act="atab" data-id="${k}">${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav><main>${placeForm()}</main></div>`;
   return `<div class="adm"><nav aria-label="Gestion">${tabs.map(([k,l,n])=>`<button data-act="atab" data-id="${k}" ${t===k||(t==='req'&&k==='sorties')?'aria-current="page"':''}>${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav><main>${banner()}${(V[t]||admDash)()}</main></div>`;
 }
